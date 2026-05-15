@@ -90,7 +90,11 @@ public final class Constants {
     public static final int LF_UDT_SRC_LINE = 0x1606;
     public static final int LF_UDT_MOD_SRC_LINE = 0x1607;
 
+    public static final int LF_CLASS2 = 0x1608;
     public static final int LF_STRUCTURE19 = 0x1609;
+    public static final int LF_STRUCTURE2 = LF_STRUCTURE19;
+    public static final int LF_UNION2 = 0x160a;
+    public static final int LF_INTERFACE2 = 0x160b;
 
     public static final int LF_NUMERIC = 0x8000;
     public static final int LF_CHAR = 0x8000;

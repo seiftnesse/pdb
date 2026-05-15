@@ -36,7 +36,13 @@ public final class TypeDataParser {
                 yield new TypeData.ClassType(kind, count, props, fields, derivedFrom, vtable,
                         size, name, uniqueName);
             }
-            case LF_STRUCTURE19 -> {
+            case LF_STRUCTURE19, LF_CLASS2, LF_INTERFACE2 -> {
+                TypeData.ClassKind kind = switch (leaf) {
+                    case LF_CLASS2 -> TypeData.ClassKind.CLASS;
+                    case LF_STRUCTURE19 -> TypeData.ClassKind.STRUCT;
+                    case LF_INTERFACE2 -> TypeData.ClassKind.INTERFACE;
+                    default -> throw new IllegalStateException();
+                };
                 TypeData.TypeProperties props = new TypeData.TypeProperties(buf.parseU32());
                 TypeIndex fields = parseOptionalTypeIndex(buf);
                 TypeIndex derivedFrom = parseOptionalTypeIndex(buf);
@@ -45,8 +51,46 @@ public final class TypeDataParser {
                 long size = parseUnsigned(buf);
                 RawString name = parseString(leaf, buf);
                 RawString uniqueName = props.hasUniqueName() ? parseString(leaf, buf) : null;
-                yield new TypeData.ClassType(TypeData.ClassKind.STRUCT, count, props, fields,
+                yield new TypeData.ClassType(kind, count, props, fields,
                         derivedFrom, vtable, size, name, uniqueName);
+            }
+            case LF_UNION2 -> {
+                TypeData.TypeProperties props = new TypeData.TypeProperties(buf.parseU32());
+                TypeIndex fields = new TypeIndex(buf.parseU32());
+                int count = buf.parseU16();
+                long size = parseUnsigned(buf);
+                RawString name = parseString(leaf, buf);
+                RawString uniqueName = props.hasUniqueName() ? parseString(leaf, buf) : null;
+                yield new TypeData.UnionType(count, props, fields, size, name, uniqueName);
+            }
+            case LF_VTSHAPE -> {
+                int count = buf.parseU16();
+                List<TypeData.VTableSlotKind> descriptors = new ArrayList<>(count);
+                int byteCount = (count + 1) / 2;
+                for (int i = 0; i < byteCount; i++) {
+                    int b = buf.parseU8();
+                    descriptors.add(TypeData.VTableSlotKind.fromNibble(b & 0x0F));
+                    if (descriptors.size() < count) {
+                        descriptors.add(TypeData.VTableSlotKind.fromNibble((b >>> 4) & 0x0F));
+                    }
+                }
+                yield new TypeData.VTableShape(descriptors);
+            }
+            case LF_VFTABLE -> {
+                TypeIndex owner = new TypeIndex(buf.parseU32());
+                TypeIndex baseVtable = parseOptionalTypeIndex(buf);
+                int offsetInObject = buf.parseU32();
+                int namesLength = buf.parseU32();
+                ParseBuffer names = buf.subView(namesLength);
+                List<RawString> methodNames = new ArrayList<>();
+                while (!names.isEmpty()) {
+                    if (names.peekU8() == 0) {
+                        names.parseU8();
+                        break;
+                    }
+                    methodNames.add(names.parseCString());
+                }
+                yield new TypeData.VTable(owner, baseVtable, offsetInObject, methodNames);
             }
             case LF_MEMBER, LF_MEMBER_ST -> new TypeData.MemberType(
                     new TypeData.FieldAttributes(buf.parseU16()),

@@ -28,7 +28,9 @@ public sealed interface TypeData permits
         TypeData.BitfieldType,
         TypeData.FieldList,
         TypeData.ArgumentList,
-        TypeData.MethodList {
+        TypeData.MethodList,
+        TypeData.VTableShape,
+        TypeData.VTable {
 
     default RawString name() {
         return switch (this) {
@@ -213,4 +215,27 @@ public sealed interface TypeData permits
     record MethodListEntry(FieldAttributes attributes, TypeIndex methodType, Integer vtableOffset) {}
 
     record MethodList(List<MethodListEntry> methods) implements TypeData {}
+
+    enum VTableSlotKind {
+        NEAR16, FAR16, THIN, OUTER, META, NEAR32, FAR32, UNUSED;
+
+        public static VTableSlotKind fromNibble(int n) {
+            return switch (n & 0xF) {
+                case 0x0 -> NEAR16;
+                case 0x1 -> FAR16;
+                case 0x2 -> THIN;
+                case 0x3 -> OUTER;
+                case 0x4 -> META;
+                case 0x5 -> NEAR32;
+                case 0x6 -> FAR32;
+                case 0x7 -> UNUSED;
+                default -> UNUSED;
+            };
+        }
+    }
+
+    record VTableShape(List<VTableSlotKind> descriptors) implements TypeData {}
+
+    record VTable(TypeIndex owner, TypeIndex baseVtable, int offsetInObjectLayout,
+                  List<RawString> methodNames) implements TypeData {}
 }
