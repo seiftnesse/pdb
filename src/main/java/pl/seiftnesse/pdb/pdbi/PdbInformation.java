@@ -87,4 +87,36 @@ public final class PdbInformation {
         }
         return names;
     }
+
+    public static final int FEATURE_MINI_PDB = 0x494E494D;
+    public static final int FEATURE_VC110 = 0x20091201;
+    public static final int FEATURE_VC140 = 0x20140508;
+    public static final int FEATURE_NO_TYPE_MERGE = 0x4D544F4E;
+
+    public List<Integer> featureCodes() throws PdbException {
+        ParseBuffer buf = stream.parseBuffer();
+        buf.take(namesOffset + namesSize);
+        int count = buf.parseU32();
+        buf.parseU32();
+        int okWords = buf.parseU32();
+        buf.take(okWords * 4);
+        int deletedWords = buf.parseU32();
+        buf.take(deletedWords * 4);
+        for (int i = 0; i < count; i++) {
+            buf.parseU32();
+            buf.parseU32();
+        }
+        List<Integer> codes = new ArrayList<>();
+        while (buf.length() >= 4) {
+            codes.add(buf.parseU32());
+        }
+        return codes;
+    }
+
+    public boolean isMiniPdb() throws PdbException {
+        for (int c : featureCodes()) {
+            if (c == FEATURE_MINI_PDB) return true;
+        }
+        return false;
+    }
 }

@@ -7,6 +7,9 @@ import pl.seiftnesse.pdb.dbi.DbiHeader;
 import pl.seiftnesse.pdb.dbi.DebugInformation;
 import pl.seiftnesse.pdb.dbi.Module;
 import pl.seiftnesse.pdb.framedata.FrameTable;
+import pl.seiftnesse.pdb.globals.GlobalSymbolIndex;
+import pl.seiftnesse.pdb.globals.NameTable;
+import pl.seiftnesse.pdb.globals.PublicSymbolIndex;
 import pl.seiftnesse.pdb.modi.ModuleInfo;
 import pl.seiftnesse.pdb.msf.Msf;
 import pl.seiftnesse.pdb.msf.MsfFactory;
@@ -88,6 +91,33 @@ public final class Pdb implements AutoCloseable {
             throw PdbException.globalSymbolsNotFound();
         }
         return new SymbolTable(s);
+    }
+
+    public GlobalSymbolIndex globalSymbolIndex() throws PdbException {
+        DbiHeader h = dbiHeader();
+        Stream s = rawStream(h.gsSymbolsStream());
+        SymbolTable gss = globalSymbols();
+        int numBuckets = pdbInformation().isMiniPdb()
+                ? NameTable.MINI_PDB_NUM_BUCKETS
+                : NameTable.DEFAULT_NUM_BUCKETS;
+        if (s == null) {
+            return new GlobalSymbolIndex(NameTable.empty(numBuckets), gss);
+        }
+        NameTable nt = NameTable.parse(s, numBuckets);
+        return new GlobalSymbolIndex(nt, gss);
+    }
+
+    public PublicSymbolIndex publicSymbolIndex() throws PdbException {
+        DbiHeader h = dbiHeader();
+        Stream s = rawStream(h.psSymbolsStream());
+        SymbolTable gss = globalSymbols();
+        int numBuckets = pdbInformation().isMiniPdb()
+                ? NameTable.MINI_PDB_NUM_BUCKETS
+                : NameTable.DEFAULT_NUM_BUCKETS;
+        if (s == null) {
+            return PublicSymbolIndex.empty(gss, numBuckets);
+        }
+        return PublicSymbolIndex.parse(s, numBuckets, gss);
     }
 
     public ModuleInfo moduleInfo(Module module) throws PdbException {

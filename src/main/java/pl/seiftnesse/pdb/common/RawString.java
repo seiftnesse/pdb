@@ -38,6 +38,26 @@ public final class RawString {
         return Arrays.copyOfRange(data, offset, offset + length);
     }
 
+    public byte[] backingData() {
+        return data;
+    }
+
+    public int offset() {
+        return offset;
+    }
+
+    public boolean equalsIgnoreAsciiCase(byte[] other) {
+        if (other.length != length) return false;
+        for (int i = 0; i < length; i++) {
+            int a = data[offset + i] & 0xFF;
+            int b = other[i] & 0xFF;
+            if (a >= 'A' && a <= 'Z') a += 32;
+            if (b >= 'A' && b <= 'Z') b += 32;
+            if (a != b) return false;
+        }
+        return true;
+    }
+
     public int length() {
         return length;
     }

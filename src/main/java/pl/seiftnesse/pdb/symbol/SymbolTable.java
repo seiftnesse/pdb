@@ -20,4 +20,10 @@ public final class SymbolTable {
         it.seek(index);
         return it;
     }
+
+    public Symbol findAt(int offset) throws pl.seiftnesse.pdb.PdbException {
+        SymbolIter it = iter();
+        it.seek(new SymbolIndex(offset));
+        return it.next();
+    }
 }

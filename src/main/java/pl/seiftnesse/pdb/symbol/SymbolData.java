@@ -172,6 +172,97 @@ public sealed interface SymbolData {
                          PdbInternalSectionOffset offset,
                          PdbInternalSectionOffset parentOffset) implements SymbolData {}
 
+    record FrameProcedureFlags(int value) {
+        public boolean hasAlloca() { return (value & 0x00000001) != 0; }
+        public boolean hasSetJmp() { return (value & 0x00000002) != 0; }
+        public boolean hasLongJmp() { return (value & 0x00000004) != 0; }
+        public boolean hasInlineAssembly() { return (value & 0x00000008) != 0; }
+        public boolean hasExceptionHandling() { return (value & 0x00000010) != 0; }
+        public boolean markedInline() { return (value & 0x00000020) != 0; }
+        public boolean hasStructuredExceptionHandling() { return (value & 0x00000040) != 0; }
+        public boolean naked() { return (value & 0x00000080) != 0; }
+        public boolean securityChecks() { return (value & 0x00000100) != 0; }
+        public boolean asynchronousExceptionHandling() { return (value & 0x00000200) != 0; }
+        public boolean noStackOrderingForSecurityChecks() { return (value & 0x00000400) != 0; }
+        public boolean inlined() { return (value & 0x00000800) != 0; }
+        public boolean strictSecurityChecks() { return (value & 0x00001000) != 0; }
+        public boolean safeBuffers() { return (value & 0x00002000) != 0; }
+        public int encodedLocalBasePointer() { return (value >>> 14) & 0x3; }
+        public int encodedParamBasePointer() { return (value >>> 16) & 0x3; }
+        public boolean pogoCounts() { return (value & 0x00040000) != 0; }
+        public boolean validPogoCounts() { return (value & 0x00080000) != 0; }
+        public boolean optimizedForSpeed() { return (value & 0x00100000) != 0; }
+        public boolean guardCfg() { return (value & 0x00200000) != 0; }
+        public boolean guardCfw() { return (value & 0x00400000) != 0; }
+    }
+
+    record FrameProcedure(int frameSize, int padSize, int padOffset, int saveRegsSize,
+                          int exceptionHandlerOffset, int exceptionHandlerSection,
+                          FrameProcedureFlags flags) implements SymbolData {}
+
+    record AddressRange(PdbInternalSectionOffset start, int sizeInBytes) {}
+
+    record AddressGap(int gapStartOffset, int sizeInBytes) {}
+
+    record DefRange(int program, AddressRange range, List<AddressGap> gaps) implements SymbolData {}
+
+    record DefRangeSubField(int program, int offsetInParent,
+                            AddressRange range, List<AddressGap> gaps) implements SymbolData {}
+
+    record DefRangeRegister(Register register, int attributes,
+                            AddressRange range, List<AddressGap> gaps) implements SymbolData {}
+
+    record DefRangeFramePointerRel(int offsetToFramePointer,
+                                   AddressRange range, List<AddressGap> gaps) implements SymbolData {}
+
+    record DefRangeSubFieldRegister(Register register, int attributes, int flags,
+                                    AddressRange range, List<AddressGap> gaps) implements SymbolData {}
+
+    record DefRangeFramePointerRelFullScope(int offsetToFramePointer) implements SymbolData {}
+
+    record DefRangeRegisterRel(Register baseRegister, int flags, int basePointerOffset,
+                               AddressRange range, List<AddressGap> gaps) implements SymbolData {}
+
+    enum FrameCookieKind {
+        COPY, XOR_STACK_POINTER, XOR_FRAME_POINTER, XOR_R13;
+
+        public static FrameCookieKind fromRaw(int v) {
+            return switch (v) {
+                case 0 -> COPY;
+                case 1 -> XOR_STACK_POINTER;
+                case 2 -> XOR_FRAME_POINTER;
+                case 3 -> XOR_R13;
+                default -> COPY;
+            };
+        }
+    }
+
+    record FrameCookie(int offset, Register register,
+                       FrameCookieKind cookieKind, int flags) implements SymbolData {}
+
+    record CallSiteInfo(PdbInternalSectionOffset offset, TypeIndex functionType) implements SymbolData {}
+
+    record HeapAllocationSite(PdbInternalSectionOffset offset, int instructionSize,
+                              TypeIndex functionType) implements SymbolData {}
+
+    record EnvBlockEntry(RawString key, RawString value) {}
+
+    record EnvBlock(boolean editAndContinue, List<EnvBlockEntry> entries) implements SymbolData {}
+
+    record FileStatic(TypeIndex typeIndex, int moduleFilenameOffset,
+                      LocalVariableFlags flags, RawString name) implements SymbolData {}
+
+    enum FunctionListKind { CALLEES, CALLERS, INLINEES }
+
+    record FunctionList(FunctionListKind kind, List<IdIndex> functions,
+                        List<Integer> invocations) implements SymbolData {}
+
+    record Annotation(PdbInternalSectionOffset offset,
+                      List<RawString> strings) implements SymbolData {}
+
+    record PogoData(int invocations, long dynamicInstructionCount,
+                    int numberOfInstructions, int staticInstructionCount) implements SymbolData {}
+
     default RawString name() {
         return switch (this) {
             case ObjName d -> d.name;
@@ -191,6 +282,7 @@ public sealed interface SymbolData {
             case Block d -> d.name;
             case RegisterRelative d -> d.name;
             case Thunk d -> d.name;
+            case FileStatic d -> d.name;
             default -> null;
         };
     }

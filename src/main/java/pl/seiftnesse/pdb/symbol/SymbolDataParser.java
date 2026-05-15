@@ -184,6 +184,151 @@ public final class SymbolDataParser {
 
             case S_THUNK32, S_THUNK32_ST -> parseThunk(buf, kind);
 
+            case S_FRAMEPROC -> {
+                int frameSize = buf.parseU32();
+                int padSize = buf.parseU32();
+                int padOffset = buf.parseU32();
+                int saveRegsSize = buf.parseU32();
+                int ehOffset = buf.parseU32();
+                int ehSection = buf.parseU16();
+                buf.parseU16();
+                int flags = buf.parseU32();
+                yield new SymbolData.FrameProcedure(frameSize, padSize, padOffset, saveRegsSize,
+                        ehOffset, ehSection, new SymbolData.FrameProcedureFlags(flags));
+            }
+
+            case S_DEFRANGE -> {
+                int program = buf.parseU32();
+                SymbolData.AddressRange range = parseAddressRange(buf);
+                yield new SymbolData.DefRange(program, range, parseGaps(buf));
+            }
+
+            case S_DEFRANGE_SUBFIELD -> {
+                int program = buf.parseU32();
+                int offsetInParent = buf.parseU32();
+                SymbolData.AddressRange range = parseAddressRange(buf);
+                yield new SymbolData.DefRangeSubField(program, offsetInParent, range, parseGaps(buf));
+            }
+
+            case S_DEFRANGE_REGISTER -> {
+                Register reg = new Register(buf.parseU16());
+                int attr = buf.parseU16();
+                SymbolData.AddressRange range = parseAddressRange(buf);
+                yield new SymbolData.DefRangeRegister(reg, attr, range, parseGaps(buf));
+            }
+
+            case S_DEFRANGE_FRAMEPOINTER_REL -> {
+                int offsetToFp = buf.parseI32();
+                SymbolData.AddressRange range = parseAddressRange(buf);
+                yield new SymbolData.DefRangeFramePointerRel(offsetToFp, range, parseGaps(buf));
+            }
+
+            case S_DEFRANGE_SUBFIELD_REGISTER -> {
+                Register reg = new Register(buf.parseU16());
+                int attr = buf.parseU16();
+                int flags = buf.parseU32();
+                SymbolData.AddressRange range = parseAddressRange(buf);
+                yield new SymbolData.DefRangeSubFieldRegister(reg, attr, flags, range, parseGaps(buf));
+            }
+
+            case S_DEFRANGE_FRAMEPOINTER_REL_FULL_SCOPE -> new SymbolData.DefRangeFramePointerRelFullScope(buf.parseI32());
+
+            case S_DEFRANGE_REGISTER_REL -> {
+                Register baseReg = new Register(buf.parseU16());
+                int flags = buf.parseU16();
+                int basePtrOff = buf.parseI32();
+                SymbolData.AddressRange range = parseAddressRange(buf);
+                yield new SymbolData.DefRangeRegisterRel(baseReg, flags, basePtrOff, range, parseGaps(buf));
+            }
+
+            case S_FRAMECOOKIE -> {
+                int cookieOffset = buf.parseI32();
+                Register reg = new Register(buf.parseU16());
+                int cookieType = buf.parseU8();
+                int cookieFlags = buf.parseU8();
+                yield new SymbolData.FrameCookie(cookieOffset, reg,
+                        SymbolData.FrameCookieKind.fromRaw(cookieType), cookieFlags);
+            }
+
+            case S_CALLSITEINFO -> {
+                PdbInternalSectionOffset off = parseInternalSectionOffset(buf);
+                buf.parseU16();
+                TypeIndex ti = new TypeIndex(buf.parseU32());
+                yield new SymbolData.CallSiteInfo(off, ti);
+            }
+
+            case S_HEAPALLOCSITE -> {
+                PdbInternalSectionOffset off = parseInternalSectionOffset(buf);
+                int instrSize = buf.parseU16();
+                TypeIndex ti = new TypeIndex(buf.parseU32());
+                yield new SymbolData.HeapAllocationSite(off, instrSize, ti);
+            }
+
+            case S_ENVBLOCK -> {
+                int flags = buf.parseU8();
+                List<SymbolData.EnvBlockEntry> entries = new ArrayList<>();
+                while (!buf.isEmpty()) {
+                    if (buf.peekU8() == 0) {
+                        buf.parseU8();
+                        break;
+                    }
+                    RawString key = buf.parseCString();
+                    if (buf.isEmpty()) {
+                        entries.add(new SymbolData.EnvBlockEntry(key, RawString.of("")));
+                        break;
+                    }
+                    RawString value = buf.parseCString();
+                    entries.add(new SymbolData.EnvBlockEntry(key, value));
+                }
+                yield new SymbolData.EnvBlock((flags & 0x01) != 0, entries);
+            }
+
+            case S_FILESTATIC -> {
+                TypeIndex ti = new TypeIndex(buf.parseU32());
+                int modOffset = buf.parseU32();
+                SymbolData.LocalVariableFlags flags = SymbolData.LocalVariableFlags.fromRaw(buf.parseU16());
+                RawString name = buf.parseCString();
+                yield new SymbolData.FileStatic(ti, modOffset, flags, name);
+            }
+
+            case S_CALLEES, S_CALLERS, S_INLINEES -> {
+                SymbolData.FunctionListKind flk = switch (kind) {
+                    case S_CALLEES -> SymbolData.FunctionListKind.CALLEES;
+                    case S_CALLERS -> SymbolData.FunctionListKind.CALLERS;
+                    case S_INLINEES -> SymbolData.FunctionListKind.INLINEES;
+                    default -> throw new IllegalStateException();
+                };
+                int numFuncs = buf.parseU32();
+                List<IdIndex> funcs = new ArrayList<>(numFuncs);
+                for (int i = 0; i < numFuncs; i++) {
+                    funcs.add(new IdIndex(buf.parseU32()));
+                }
+                int remainingCounts = Math.min(numFuncs, buf.length() / 4);
+                List<Integer> invocations = new ArrayList<>(remainingCounts);
+                for (int i = 0; i < remainingCounts; i++) {
+                    invocations.add(buf.parseU32());
+                }
+                yield new SymbolData.FunctionList(flk, funcs, invocations);
+            }
+
+            case S_ANNOTATION -> {
+                PdbInternalSectionOffset off = parseInternalSectionOffset(buf);
+                int numStrings = buf.parseU16();
+                List<RawString> strings = new ArrayList<>(numStrings);
+                for (int i = 0; i < numStrings && !buf.isEmpty(); i++) {
+                    strings.add(buf.parseCString());
+                }
+                yield new SymbolData.Annotation(off, strings);
+            }
+
+            case S_POGODATA -> {
+                int inv = buf.parseU32();
+                long dyn = buf.parseU64();
+                int numInstr = buf.parseU32();
+                int staticInstr = buf.parseU32();
+                yield new SymbolData.PogoData(inv, dyn, numInstr, staticInstr);
+            }
+
             case S_SEPCODE -> {
                 SymbolIndex parent = new SymbolIndex(buf.parseU32());
                 SymbolIndex end = new SymbolIndex(buf.parseU32());
@@ -279,5 +424,22 @@ public final class SymbolDataParser {
         int offset = buf.parseU32();
         int section = buf.parseU16();
         return new PdbInternalSectionOffset(section, offset);
+    }
+
+    private static SymbolData.AddressRange parseAddressRange(ParseBuffer buf) throws PdbException {
+        PdbInternalSectionOffset start = parseInternalSectionOffset(buf);
+        int size = buf.parseU16();
+        return new SymbolData.AddressRange(start, size);
+    }
+
+    private static List<SymbolData.AddressGap> parseGaps(ParseBuffer buf) throws PdbException {
+        int count = buf.length() / 4;
+        List<SymbolData.AddressGap> gaps = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            int gapStart = buf.parseU16();
+            int gapSize = buf.parseU16();
+            gaps.add(new SymbolData.AddressGap(gapStart, gapSize));
+        }
+        return gaps;
     }
 }

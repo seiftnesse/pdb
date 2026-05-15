@@ -97,8 +97,25 @@ public final class SymbolKindConstants {
     public static final int S_COMPILE3 = 0x113c;
     public static final int S_ENVBLOCK = 0x113d;
 
+    public static final int S_FRAMEPROC = 0x1012;
+    public static final int S_ANNOTATION = 0x1019;
+    public static final int S_CALLSITEINFO = 0x1139;
+    public static final int S_FRAMECOOKIE = 0x113a;
+    public static final int S_FILESTATIC = 0x1153;
+    public static final int S_CALLEES = 0x115a;
+    public static final int S_CALLERS = 0x115b;
+    public static final int S_POGODATA = 0x115c;
+    public static final int S_HEAPALLOCSITE = 0x115e;
+    public static final int S_INLINEES = 0x1168;
+
     public static final int S_LOCAL = 0x113e;
     public static final int S_DEFRANGE = 0x113f;
+    public static final int S_DEFRANGE_SUBFIELD = 0x1140;
+    public static final int S_DEFRANGE_REGISTER = 0x1141;
+    public static final int S_DEFRANGE_FRAMEPOINTER_REL = 0x1142;
+    public static final int S_DEFRANGE_SUBFIELD_REGISTER = 0x1143;
+    public static final int S_DEFRANGE_FRAMEPOINTER_REL_FULL_SCOPE = 0x1144;
+    public static final int S_DEFRANGE_REGISTER_REL = 0x1145;
 
     public static final int S_LPROC32_ID = 0x1146;
     public static final int S_GPROC32_ID = 0x1147;
